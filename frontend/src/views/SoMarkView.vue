@@ -85,7 +85,9 @@
       <el-button link type="primary" size="small" style="margin-left: 8px" @click="refreshHistory">刷新</el-button>
     </el-divider>
     <el-table :data="history" size="small" @row-click="loadJob">
-      <el-table-column prop="created_at" label="时间" width="170" />
+      <el-table-column label="时间" width="170">
+        <template #default="{ row }">{{ fmtTime(row.created_at) }}</template>
+      </el-table-column>
       <el-table-column prop="id" label="任务 ID" width="240" class-name="mono" />
       <el-table-column label="状态" width="100">
         <template #default="{ row }">
@@ -128,6 +130,13 @@ const doneTasks = computed(() => job.value?.tasks.filter((t) => t.status === 'do
 const mergedReady = computed(
   () => job.value !== null && job.value.status !== 'running' && doneTasks.value.length > 1,
 )
+
+/** ISO 时间（带时区）转浏览器本地时间显示；旧 naive 值按北京时间解析 */
+function fmtTime(iso: string): string {
+  if (!iso) return ''
+  const d = new Date(/[zZ]|[+-]\d{2}:\d{2}$/.test(iso) ? iso : `${iso}+08:00`)
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString('zh-CN', { hour12: false })
+}
 
 function statusTag(s: string): 'success' | 'info' | 'warning' | 'danger' | 'primary' {
   if (s === 'done') return 'success'

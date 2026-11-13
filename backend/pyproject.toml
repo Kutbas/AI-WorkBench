@@ -10,6 +10,7 @@ dependencies = [
     "cos-python-sdk-v5>=1.9.35",
     "python-multipart>=0.0.12",
     "python-dotenv>=1.2.4",
+    "tzdata>=2026.6",
 ]
 
 [dependency-groups]

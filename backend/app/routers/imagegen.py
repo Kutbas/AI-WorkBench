@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
@@ -11,7 +10,7 @@ from pydantic import BaseModel
 from .. import settings
 from ..services import cos_uploader, dmxapi_image
 from ..settings import DATA_DIR
-from ..taskmanager import TaskManager
+from ..taskmanager import TaskManager, beijing_now
 
 router = APIRouter(prefix="/api/imagegen", tags=["imagegen"])
 
@@ -47,7 +46,7 @@ async def _run_job(tm: TaskManager, job_id: str, names: list[str], prompts: list
             except Exception as e:
                 tm.finish_task(job_id, idx, ok=False, error=str(e))
                 return
-            ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+            ts = beijing_now().strftime("%Y%m%d_%H%M%S")
             safe = TaskManager.safe_name(name, fallback=f"task{idx + 1}")
             results = []
             for i, img in enumerate(images, start=1):

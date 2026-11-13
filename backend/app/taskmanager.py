@@ -11,8 +11,22 @@ import re
 import uuid
 from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 _TERMINAL = {"done", "failed", "interrupted"}
+
+# 统一北京时间（带时区）：容器默认 UTC，naive 时间会造成历史任务排序/显示错乱
+BJ_TZ = ZoneInfo("Asia/Shanghai")
+
+
+def beijing_now() -> datetime:
+    return datetime.now(BJ_TZ)
+
+
+def _parse_ts(value: str) -> datetime:
+    """解析 created_at 用于排序；naive 旧值（dev/容器时代无时区标记）按北京时间容错。"""
+    dt = datetime.fromisoformat(value)
+    return dt if dt.tzinfo else dt.replace(tzinfo=BJ_TZ)
 
 
 def _safe_name(name: str, fallback: str = "task") -> str:
@@ -56,13 +70,14 @@ class TaskManager:
     # ---------- job 生命周期 ----------
 
     def create(self, job_type: str, params: dict, task_names: list[str]) -> dict:
-        ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+        now = beijing_now()
+        ts = now.strftime("%Y%m%d_%H%M%S")
         job_id = f"{job_type}_{ts}_{uuid.uuid4().hex[:6]}"
         job = {
             "id": job_id,
             "type": job_type,
             "status": "running",
-            "created_at": datetime.now().isoformat(timespec="seconds"),
+            "created_at": now.isoformat(timespec="seconds"),
             "params": params,
             "tasks": [{"name": n, "status": "pending", "error": None} for n in task_names],
         }
@@ -75,7 +90,7 @@ class TaskManager:
 
     def list(self, job_type: str, limit: int = 20) -> list[dict]:
         jobs = [j for j in self._jobs.values() if j["type"] == job_type]
-        jobs.sort(key=lambda j: j["created_at"], reverse=True)
+        jobs.sort(key=lambda j: _parse_ts(j["created_at"]), reverse=True)
         return jobs[:limit]
 
     def start_task(self, job_id: str, idx: int) -> None:

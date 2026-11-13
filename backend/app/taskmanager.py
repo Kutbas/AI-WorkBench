@@ -79,14 +79,15 @@ class TaskManager:
         return jobs[:limit]
 
     def start_task(self, job_id: str, idx: int) -> None:
-        self._mutate_task(job_id, idx, status="running", error=None)
+        self.update_task(job_id, idx, status="running", error=None)
 
     def finish_task(self, job_id: str, idx: int, ok: bool, error: str | None = None, **result) -> None:
         fields = {"status": "done" if ok else "failed", "error": error}
         fields.update(result)
-        self._mutate_task(job_id, idx, **fields)
+        self.update_task(job_id, idx, **fields)
 
-    def _mutate_task(self, job_id: str, idx: int, **fields) -> None:
+    def update_task(self, job_id: str, idx: int, **fields) -> None:
+        """更新子任务字段并持久化（如提交时写入 prompt 供历史任务复用）。"""
         job = self._jobs.get(job_id)
         if job is None or not (0 <= idx < len(job["tasks"])):
             return

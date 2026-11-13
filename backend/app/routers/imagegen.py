@@ -79,6 +79,9 @@ async def create_job(body: JobIn, request: Request) -> dict:
     names = [t.name.strip() or f"task{i + 1}" for i, t in enumerate(body.tasks)]
     tm = _tm(request)
     job = tm.create("imagegen", params, names)
+    # 提示词随子任务持久化：历史任务点开可查看/复用
+    for i, prompt in enumerate(prompts):
+        tm.update_task(job["id"], i, prompt=prompt)
     asyncio.create_task(_run_job(tm, job["id"], names, prompts, params))
     return {"job_id": job["id"]}
 

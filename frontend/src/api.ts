@@ -71,7 +71,12 @@ export interface ImageGenTask {
 }
 
 /** SoMark 子任务在 ImageGenTask 基础上多两个结果字段 */
-export type SoMarkTask = ImageGenTask & { stem?: string; stats?: Record<string, number> }
+export type SoMarkTask = ImageGenTask & {
+  stem?: string
+  stats?: Record<string, number>
+  /** imagegen 任务提交时的提示词（新任务才有，历史旧任务可能缺失） */
+  prompt?: string
+}
 
 export interface Job {
   id: string

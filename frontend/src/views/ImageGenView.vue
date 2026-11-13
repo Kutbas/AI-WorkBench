@@ -105,6 +105,19 @@
           <el-tag :type="statusTag(t.status)" size="small">{{ t.status }}</el-tag>
           <span v-if="t.error" class="err">{{ t.error }}</span>
         </div>
+        <el-collapse class="prompt-view">
+          <el-collapse-item name="prompt">
+            <template #title>
+              <span>提示词</span>
+              <span v-if="t.prompt" class="prompt-ops">
+                <el-button link type="primary" size="small" @click.stop="copyPrompt(t.prompt)">复制提示词</el-button>
+                <el-button link type="success" size="small" @click.stop="reuseTask(t)">复用</el-button>
+              </span>
+              <span v-else class="no-prompt">（此任务创建于功能上线前，未记录提示词）</span>
+            </template>
+            <pre v-if="t.prompt" class="result-view mono prompt-pre">{{ t.prompt }}</pre>
+          </el-collapse-item>
+        </el-collapse>
         <div class="img-grid">
           <div v-for="(img, ii) in t.images ?? []" :key="img.filename" class="img-cell">
             <el-image :src="imgUrl(img.filename)" :preview-src-list="[imgUrl(img.filename)]" fit="contain" lazy />
@@ -245,6 +258,26 @@ async function copyImage(task: { name: string; images?: unknown[] }, img: { cos_
   const text = formatLink(url, alt)
   await navigator.clipboard.writeText(text)
   ElMessage.success({ message: `已复制：${text.length > 60 ? text.slice(0, 60) + '…' : text}`, duration: 3000 })
+}
+
+// ---------- 历史任务提示词：复制 / 复用回填 ----------
+
+async function copyPrompt(prompt: string) {
+  await navigator.clipboard.writeText(prompt)
+  ElMessage.success('提示词已复制')
+}
+
+function reuseTask(t: SoMarkTask) {
+  // 优先填第一张空白卡，否则追加新卡
+  const empty = cards.find((c) => !c.prompt.trim() && !c.name.trim())
+  if (empty) {
+    empty.name = t.name
+    empty.prompt = t.prompt ?? ''
+  } else {
+    cards.push({ name: t.name, prompt: t.prompt ?? '' })
+  }
+  ElMessage.success('已回填到提示词卡片区，可直接修改后重新生成')
+  window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
 onMounted(async () => {
@@ -394,6 +427,43 @@ async function doReupload(filename: string) {
   align-items: center;
   gap: 8px;
   margin-bottom: 8px;
+}
+
+.prompt-view {
+  margin-bottom: 10px;
+  border: 1px solid #ebeef5;
+  border-radius: 6px;
+  background: #fafbfc;
+}
+
+.prompt-view :deep(.el-collapse-item__header) {
+  padding: 0 10px;
+  background: transparent;
+  border-bottom: none;
+}
+
+.prompt-view :deep(.el-collapse-item__wrap) {
+  background: transparent;
+}
+
+.prompt-view :deep(.el-collapse-item__content) {
+  padding: 0 10px 10px;
+}
+
+.prompt-ops {
+  margin-left: auto;
+  margin-right: 6px;
+}
+
+.no-prompt {
+  color: #c0c4cc;
+  font-size: 12px;
+  margin-left: 8px;
+}
+
+.prompt-pre {
+  max-height: 240px;
+  margin: 0;
 }
 
 .err {

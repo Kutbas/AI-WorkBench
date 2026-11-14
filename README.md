@@ -37,11 +37,22 @@ cd frontend && npm install && npm run dev
 
 ## 一键脚本
 
-**本机（开发环境）**：
+**本机开发（日常迭代，改动即时生效、不构建容器）**：
 
 ```bash
-./start.sh   # 一键开启生产容器：构建（国内源加速）→ 启动 → 健康检查 → http://localhost:8720
-./stop.sh    # 一键关闭（./data 数据与镜像保留，随时可再启）
+./start.sh   # 起 dev 进程：后端 uvicorn --reload(:8000) + 前端 Vite HMR(:5173) → 浏览器访问 http://localhost:5173
+./stop.sh    # 停止 dev 进程（不影响生产容器）
+```
+
+改后端 `.py` 自动重启、改前端 HMR 秒级生效，迭代期间无需 Docker。日志在 `/tmp/aiwb_backend.log`、`/tmp/aiwb_frontend.log`。
+
+**本机生产容器（发布验证 / 大版本更新 8720）**：
+
+```bash
+./prod.sh            # 构建并启动生产容器 → http://localhost:8720
+./prod.sh status     # 容器与服务状态
+./prod.sh logs       # 跟踪日志
+./prod.sh down       # 停止容器（./data 数据保留）
 ```
 
 **服务器（Ubuntu）**：
@@ -55,7 +66,7 @@ git clone https://github.com/Kutbas/AI-WorkBench.git && cd AI-WorkBench
 ./deploy.sh down       # 停止（数据保留）
 ```
 
-> 脚本默认使用国内镜像源加速构建（npmmirror / aliyun pypi），可用环境变量 `NPM_REGISTRY` / `PIP_INDEX_URL` / `PORT` 覆盖。
+> prod.sh / deploy.sh 默认使用国内镜像源加速构建（npmmirror / aliyun pypi），可用环境变量 `NPM_REGISTRY` / `PIP_INDEX_URL` / `PORT` 覆盖。
 
 ## 手动部署（等价于 deploy.sh）
 

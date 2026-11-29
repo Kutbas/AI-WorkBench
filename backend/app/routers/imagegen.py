@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from .. import settings
-from ..services import cos_uploader, dmxapi_image
+from ..services import cos_uploader, dmxapi_image, image_models
 from ..settings import DATA_DIR
 from ..taskmanager import TaskManager, beijing_now
 
@@ -96,6 +96,16 @@ async def get_job(job_id: str, request: Request) -> dict:
     if job is None:
         raise HTTPException(status_code=404, detail="任务不存在")
     return job
+
+
+@router.get("/models")
+async def list_models(force: bool = False) -> dict:
+    """中转站可用的 GPT 生图模型（新出现的排最前）；force=true 跳过缓存重新拉取。"""
+    cfg = settings.get_config()
+    try:
+        return await image_models.list_models(cfg["dmxapi"]["base_url"], cfg["dmxapi"]["api_key"], force=force)
+    except image_models.ImageModelsError as e:
+        raise HTTPException(status_code=502, detail=str(e)) from e
 
 
 @router.post("/images/{filename}/reupload")

@@ -16,12 +16,12 @@
 
       <el-divider content-position="left">图像生成默认参数</el-divider>
       <el-row>
-        <el-col :span="12">
+        <el-col :span="14">
           <el-form-item label="模型">
-            <el-input v-model="cfg.imagegen.model" />
+            <ImageModelSelect v-model="cfg.imagegen.model" />
           </el-form-item>
         </el-col>
-        <el-col :span="12">
+        <el-col :span="10">
           <el-form-item label="尺寸">
             <el-input v-model="cfg.imagegen.size" placeholder="2048x1152" />
           </el-form-item>
@@ -82,6 +82,7 @@
 import { ElMessage } from 'element-plus'
 import { onMounted, ref } from 'vue'
 import { api, type AppConfig } from '../api'
+import ImageModelSelect from '../components/ImageModelSelect.vue'
 
 const cfg = ref<AppConfig | null>(null)
 const saving = ref(false)

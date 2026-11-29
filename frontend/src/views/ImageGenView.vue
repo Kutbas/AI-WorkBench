@@ -28,12 +28,12 @@
     <el-form label-width="90px" class="params-form">
       <el-row :gutter="16">
         <el-col :span="8">
-          <el-form-item label="模型">
-            <el-input v-model="params.model" />
+          <el-form-item label="模型" label-width="64px">
+            <ImageModelSelect v-model="params.model" />
           </el-form-item>
         </el-col>
         <el-col :span="8">
-          <el-form-item label="尺寸">
+          <el-form-item label="尺寸" label-width="64px">
             <el-select v-model="params.size" filterable allow-create default-first-option style="width: 100%">
               <el-option label="2048x1152（16:9 横幅）" value="2048x1152" />
               <el-option label="1024x1024（1:1 方形）" value="1024x1024" />
@@ -42,15 +42,16 @@
           </el-form-item>
         </el-col>
         <el-col :span="4">
-          <el-form-item label="质量">
+          <el-form-item label="质量" label-width="64px">
             <el-select v-model="params.quality" style="width: 100%">
               <el-option v-for="q in ['high', 'medium', 'low']" :key="q" :label="q" :value="q" />
             </el-select>
           </el-form-item>
         </el-col>
         <el-col :span="4">
-          <el-form-item label="张数 n">
-            <el-input-number v-model="params.n" :min="1" :max="4" style="width: 100%" />
+          <el-form-item label="张数 n" label-width="64px">
+            <!-- 按钮放右侧上下排：两侧各 32px 会把数字挤没 -->
+            <el-input-number v-model="params.n" :min="1" :max="4" controls-position="right" style="width: 100%" />
           </el-form-item>
         </el-col>
       </el-row>
@@ -173,6 +174,7 @@ import { Delete, Plus } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { api, type Job, type SoMarkTask } from '../api'
+import ImageModelSelect from '../components/ImageModelSelect.vue'
 
 interface PromptCard {
   name: string

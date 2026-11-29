@@ -66,7 +66,7 @@ def _deep_merge(base: dict, override: dict) -> dict:
     return out
 
 
-def _atomic_write(path: Path, data: dict) -> None:
+def atomic_write_json(path: Path, data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
     try:
@@ -96,7 +96,7 @@ def load_config() -> dict:
             else:
                 _config[section][key] = env_val
             seeded = True
-        _atomic_write(CONFIG_PATH, _config)
+        atomic_write_json(CONFIG_PATH, _config)
         if seeded:
             print(f"[settings] 已从环境变量种子化 {CONFIG_PATH}")
     return get_config()
@@ -110,5 +110,5 @@ def save_config(updates: dict) -> dict:
     """以 updates 覆盖合并当前配置并原子写盘。"""
     global _config
     _config = _deep_merge(_config, updates)
-    _atomic_write(CONFIG_PATH, _config)
+    atomic_write_json(CONFIG_PATH, _config)
     return get_config()

@@ -6,7 +6,7 @@
 
 | 页面 | 功能 | 来源脚本 |
 |------|------|----------|
-| 图像生成 | 多提示词并发生图（DMXAPI），自动上传腾讯 COS 图床 | `ImageGenerate/generate_batch.py` |
+| 图像生成 | 多提示词并发生图（DMXAPI），自动上传腾讯 COS 图床；模型下拉自动列出中转站的 GPT 生图模型（新出现的排最前） | `ImageGenerate/generate_batch.py` |
 | 文档解析 | SoMark 解析 PDF/图片 → Markdown/纯文本/原始 JSON，批量合并 | `SoMark/somark_client.py`、`batch_parse.py` |
 | 文本清洗 | 按分隔符分段、去多余空白、双换行拼接 | `LearnLangChain/script.py` |
 | 设置 | DMXAPI / COS / 生成参数 / 访问口令，运行时可改 | — |

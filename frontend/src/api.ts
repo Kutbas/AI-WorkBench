@@ -101,3 +101,22 @@ export interface AppConfig {
   cos: { secret_id: string; secret_key: string; bucket: string; region: string; prefix: string }
   access_token: string
 }
+
+/** 中转站当前可用的 GPT 生图模型（GET /api/imagegen/models） */
+export interface ImageModel {
+  id: string
+  /** 中转站给的 created（该中转站为固定占位值，无参考意义） */
+  created?: number | null
+  /** 本应用首次在列表里见到它的时间（北京时间 ISO）；不在列表内的当前值没有 */
+  first_seen?: string
+  /** 基线之后 14 天内新出现 */
+  is_new: boolean
+}
+
+export interface ImageModelList {
+  models: ImageModel[]
+  /** created=中转站给了真实时间；first_seen=本应用记录的首次出现时间 */
+  ordered_by: 'created' | 'first_seen'
+  fetched_at: string
+  cached: boolean
+}

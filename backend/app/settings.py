@@ -29,6 +29,11 @@ DEFAULTS: dict = {
         "output_format": "png",
         "moderation": "low",
         "background": "auto",
+        # Gemini 生图用的参数（GPT 生图会忽略）
+        "aspect_ratio": "16:9",
+        "resolution": "1K",
+        "thinking_level": "default",  # default = 不传，用模型默认
+        "search": False,
     },
     "cos": {
         "secret_id": "",

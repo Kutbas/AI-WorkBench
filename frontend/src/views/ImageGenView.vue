@@ -33,8 +33,11 @@
           </el-form-item>
         </el-col>
         <el-col :span="8">
-          <el-form-item label="尺寸" label-width="64px">
-            <el-select v-model="params.size" filterable allow-create default-first-option style="width: 100%">
+          <el-form-item :label="isGemini ? '比例' : '尺寸'" label-width="64px">
+            <el-select v-if="isGemini" v-model="params.aspect_ratio" style="width: 100%">
+              <el-option v-for="r in caps.aspect_ratios" :key="r" :label="ratioLabel(r)" :value="r" />
+            </el-select>
+            <el-select v-else v-model="params.size" filterable allow-create default-first-option style="width: 100%">
               <el-option label="2048x1152（16:9 横幅）" value="2048x1152" />
               <el-option label="1024x1024（1:1 方形）" value="1024x1024" />
               <el-option label="1152x2048（9:16 竖版）" value="1152x2048" />
@@ -42,8 +45,11 @@
           </el-form-item>
         </el-col>
         <el-col :span="4">
-          <el-form-item label="质量" label-width="64px">
-            <el-select v-model="params.quality" style="width: 100%">
+          <el-form-item :label="isGemini ? '分辨率' : '质量'" label-width="64px">
+            <el-select v-if="isGemini" v-model="params.resolution" style="width: 100%">
+              <el-option v-for="s in caps.resolutions" :key="s" :label="s" :value="s" />
+            </el-select>
+            <el-select v-else v-model="params.quality" style="width: 100%">
               <el-option v-for="q in ['high', 'medium', 'low']" :key="q" :label="q" :value="q" />
             </el-select>
           </el-form-item>
@@ -58,27 +64,56 @@
       <el-collapse class="advanced">
         <el-collapse-item title="高级参数" name="adv">
           <el-row :gutter="16">
-            <el-col :span="8">
-              <el-form-item label="格式">
-                <el-select v-model="params.output_format" style="width: 100%">
-                  <el-option v-for="f in ['png', 'jpeg', 'webp']" :key="f" :label="f" :value="f" />
-                </el-select>
-              </el-form-item>
-            </el-col>
-            <el-col :span="8">
-              <el-form-item label="moderation">
-                <el-select v-model="params.moderation" style="width: 100%">
-                  <el-option v-for="m in ['low', 'auto']" :key="m" :label="m" :value="m" />
-                </el-select>
-              </el-form-item>
-            </el-col>
-            <el-col :span="8">
-              <el-form-item label="background">
-                <el-select v-model="params.background" style="width: 100%">
-                  <el-option v-for="b in ['auto', 'transparent', 'opaque']" :key="b" :label="b" :value="b" />
-                </el-select>
-              </el-form-item>
-            </el-col>
+            <!-- 高级参数随模型族变化：Gemini 的可调项由后端给的能力表决定，模型不支持的项不显示 -->
+            <template v-if="isGemini">
+              <el-col v-if="caps.thinking_levels.length" :span="8">
+                <el-form-item label="思考等级">
+                  <el-select v-model="params.thinking_level" style="width: 100%">
+                    <el-option
+                      v-for="t in ['default', ...caps.thinking_levels]"
+                      :key="t"
+                      :label="t === 'default' ? '模型默认' : t"
+                      :value="t"
+                    />
+                  </el-select>
+                </el-form-item>
+              </el-col>
+              <el-col v-if="caps.search" :span="8">
+                <el-form-item label="联网搜索">
+                  <el-switch v-model="params.search" />
+                </el-form-item>
+              </el-col>
+              <el-col v-if="caps.background" :span="8">
+                <el-form-item label="background">
+                  <el-select v-model="params.background" style="width: 100%">
+                    <el-option v-for="b in ['auto', 'transparent', 'opaque']" :key="b" :label="b" :value="b" />
+                  </el-select>
+                </el-form-item>
+              </el-col>
+            </template>
+            <template v-else>
+              <el-col :span="8">
+                <el-form-item label="格式">
+                  <el-select v-model="params.output_format" style="width: 100%">
+                    <el-option v-for="f in ['png', 'jpeg', 'webp']" :key="f" :label="f" :value="f" />
+                  </el-select>
+                </el-form-item>
+              </el-col>
+              <el-col :span="8">
+                <el-form-item label="moderation">
+                  <el-select v-model="params.moderation" style="width: 100%">
+                    <el-option v-for="m in ['low', 'auto']" :key="m" :label="m" :value="m" />
+                  </el-select>
+                </el-form-item>
+              </el-col>
+              <el-col :span="8">
+                <el-form-item label="background">
+                  <el-select v-model="params.background" style="width: 100%">
+                    <el-option v-for="b in ['auto', 'transparent', 'opaque']" :key="b" :label="b" :value="b" />
+                  </el-select>
+                </el-form-item>
+              </el-col>
+            </template>
             <el-col :span="8">
               <el-form-item label="复制格式">
                 <el-select v-model="linkFormat" style="width: 100%">
@@ -172,9 +207,10 @@
 <script setup lang="ts">
 import { Delete, Plus } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { api, type Job, type SoMarkTask } from '../api'
+import { computed, onActivated, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { api, type AppConfig, type Job, type SoMarkTask } from '../api'
 import ImageModelSelect from '../components/ImageModelSelect.vue'
+import { GEMINI_FALLBACK_CAPS, useImageModels } from '../imageModels'
 
 interface PromptCard {
   name: string
@@ -191,7 +227,49 @@ const params = reactive({
   output_format: 'png',
   moderation: 'low',
   background: 'auto',
+  // Gemini 生图参数（GPT 生图会忽略）
+  aspect_ratio: '16:9',
+  resolution: '1K',
+  thinking_level: 'default',
+  search: false,
 })
+
+// 参数区随所选模型的族切换：GPT 用尺寸/质量，Gemini 用比例/分辨率
+const { load: loadModels, modelMeta } = useImageModels()
+const isGemini = computed(() => modelMeta(params.model)?.family === 'gemini')
+const caps = computed(() => modelMeta(params.model)?.caps ?? GEMINI_FALLBACK_CAPS)
+
+const RATIO_HINTS: Record<string, string> = {
+  '1:1': '方形',
+  '16:9': '横屏',
+  '9:16': '竖屏',
+  '21:9': '超宽',
+  '4:3': '横向',
+  '3:4': '纵向',
+  '1:4': '长竖条',
+  '4:1': '长横条',
+  '1:8': '极长竖条',
+  '8:1': '极长横条',
+}
+
+function ratioLabel(ratio: string): string {
+  return RATIO_HINTS[ratio] ? `${ratio}（${RATIO_HINTS[ratio]}）` : ratio
+}
+
+// 所选模型不支持的取值回落到支持的第一项（比例尽量保持 16:9）
+function clampToCaps() {
+  if (!isGemini.value) return
+  const c = caps.value
+  if (!c.aspect_ratios.includes(params.aspect_ratio)) {
+    params.aspect_ratio = c.aspect_ratios.includes('16:9') ? '16:9' : c.aspect_ratios[0]
+  }
+  if (!c.resolutions.includes(params.resolution)) params.resolution = c.resolutions[0]
+  if (params.thinking_level !== 'default' && !c.thinking_levels.includes(params.thinking_level)) {
+    params.thinking_level = 'default'
+  }
+}
+
+watch(caps, clampToCaps)
 
 const submitting = ref(false)
 const job = ref<Job | null>(null)
@@ -291,15 +369,39 @@ function reuseTask(t: SoMarkTask) {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
+// 参数默认值跟随设置页。记住上次应用的默认值：之后设置页改了默认值时，
+// 页面上没被手动改过的参数跟着更新，手动改过的保留
+let appliedDefaults: Record<string, unknown> = {}
+
+function applyDefaults(defaults: Record<string, unknown>) {
+  const picked: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(defaults)) {
+    if (k in params && (!(k in appliedDefaults) || params[k as keyof typeof params] === appliedDefaults[k])) picked[k] = v
+  }
+  Object.assign(params, picked)
+  appliedDefaults = { ...defaults }
+  clampToCaps()
+}
+
 onMounted(async () => {
-  // 参数默认值跟随设置页
+  await loadModels() // 先拿到能力表，再套默认值，避免被保守的默认能力表改掉
   try {
-    const cfg = await api.get<{ imagegen: Record<string, unknown> }>('/api/settings')
-    Object.assign(params, cfg.imagegen)
+    applyDefaults((await api.get<AppConfig>('/api/settings')).imagegen)
   } catch {
     /* 设置读取失败就用内置默认 */
   }
   await refreshHistory()
+})
+
+// 从别的面板切回来：页面被 keep-alive 缓存、不会重新挂载，这里刷新历史并同步设置页改过的默认值
+onActivated(async () => {
+  refreshHistory()
+  await loadModels()
+  try {
+    applyDefaults((await api.get<AppConfig>('/api/settings')).imagegen)
+  } catch {
+    /* 忽略 */
+  }
 })
 
 onBeforeUnmount(stopPolling)

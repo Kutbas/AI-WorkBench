@@ -111,7 +111,7 @@
 import { UploadFilled } from '@element-plus/icons-vue'
 import type { UploadFile, UploadFiles } from 'element-plus'
 import { ElMessage } from 'element-plus'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onActivated, onBeforeUnmount, onMounted, ref } from 'vue'
 import { api, getToken, type Job, type SoMarkTask } from '../api'
 
 const accept = ['.pdf', '.png', '.jpg', '.jpeg', '.bmp', '.tiff', '.tif', '.webp'].join(',')
@@ -158,6 +158,8 @@ function onFileChange(_file: UploadFile, files: UploadFiles) {
 }
 
 onMounted(refreshHistory)
+// 从别的面板切回来时刷新：页面被 keep-alive 缓存，不会重新挂载
+onActivated(refreshHistory)
 onBeforeUnmount(stopPolling)
 
 async function refreshHistory() {

@@ -5,74 +5,74 @@
     filterable
     allow-create
     default-first-option
-    :loading="busy && !models.length"
+    :loading="state.busy && !state.models.length"
     placeholder="选择或输入模型名"
     style="width: 100%"
     @update:model-value="emit('update:modelValue', String($event ?? ''))"
     @visible-change="onVisible"
   >
-    <el-option v-for="m in options" :key="m.id" :label="m.id" :value="m.id" class="model-opt">
-      <span>{{ m.id }}</span>
-      <el-tag v-if="m.is_new" size="small" type="success" effect="plain">新</el-tag>
+    <!-- 当前值不在名单里（手输的模型名 / 中转站已下线）：置顶显示 -->
+    <el-option v-if="extra" :key="extra" :label="extra" :value="extra" class="model-opt">
+      <span>{{ extra }}</span>
     </el-option>
+    <el-option-group v-if="frequent.length" label="常用">
+      <el-option v-for="m in frequent" :key="m.id" :label="m.id" :value="m.id" class="model-opt">
+        <span>{{ m.id }}</span>
+        <span class="model-side">
+          <span v-if="m.use_count" class="model-count">{{ m.use_count }} 次</span>
+          <el-tag v-if="m.is_new" size="small" type="success" effect="plain">新</el-tag>
+        </span>
+      </el-option>
+    </el-option-group>
+    <el-option-group :label="frequent.length ? '其他模型' : '全部模型'">
+      <el-option v-for="m in others" :key="m.id" :label="m.id" :value="m.id" class="model-opt">
+        <span>{{ m.id }}</span>
+        <el-tag v-if="m.is_new" size="small" type="success" effect="plain">新</el-tag>
+      </el-option>
+    </el-option-group>
     <template #footer>
       <div class="model-foot">
-        <div class="model-note" :title="error">
+        <div class="model-note" :title="state.error">
           <span>{{ countNote }}</span>
           <span v-if="timeNote" class="model-time">{{ timeNote }}</span>
         </div>
-        <el-button link type="primary" size="small" :loading="busy" @click="load(true)">刷新</el-button>
+        <el-button link type="primary" size="small" :loading="state.busy" @click="load(true)">刷新</el-button>
       </div>
     </template>
   </el-select>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { api, type ImageModel, type ImageModelList } from '../api'
+import { computed, onMounted } from 'vue'
+import type { ImageModel } from '../api'
+import { useImageModels } from '../imageModels'
 
-// 模型下拉：列表来自中转站（GET /api/imagegen/models，新出现的排最前）；allow-create 保留手输
+// 模型下拉：常用置顶，其余按"新出现的排最前"；allow-create 保留手输
 const props = defineProps<{ modelValue: string }>()
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 
-const models = ref<ImageModel[]>([])
-const busy = ref(false)
-const fetchedAt = ref('')
-const error = ref('')
+const { state, load } = useImageModels()
 
-// 当前值不在列表里（自定义模型名 / 中转站已下线）也要能显示：置顶
-const options = computed<ImageModel[]>(() => {
-  const cur = props.modelValue
-  return cur && !models.value.some((m) => m.id === cur) ? [{ id: cur, first_seen: '', is_new: false }, ...models.value] : models.value
-})
+const extra = computed(() =>
+  props.modelValue && !state.models.some((m) => m.id === props.modelValue) ? props.modelValue : '',
+)
+const frequent = computed(() =>
+  state.frequentIds.map((id) => state.models.find((m) => m.id === id)).filter((m): m is ImageModel => !!m),
+)
+const others = computed(() => state.models.filter((m) => !state.frequentIds.includes(m.id)))
 
 const countNote = computed(() => {
-  if (error.value) return '模型列表获取失败，可手动输入'
-  if (!models.value.length) return busy.value ? '正在获取模型列表…' : '未找到 GPT 生图模型，可手动输入'
-  return `共 ${models.value.length} 个 GPT 生图模型`
+  if (state.error) return '模型列表获取失败，可手动输入'
+  if (!state.models.length) return state.busy ? '正在获取模型列表…' : '未找到生图模型，可手动输入'
+  return `共 ${state.models.length} 个生图模型`
 })
 
 // 更新时间单独一行：选框较窄时也不挤
 const timeNote = computed(() => {
-  if (error.value || !models.value.length) return ''
-  const t = new Date(fetchedAt.value)
+  if (state.error || !state.models.length) return ''
+  const t = new Date(state.fetchedAt)
   return Number.isNaN(t.getTime()) ? '' : `更新于 ${t.toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' })}`
 })
-
-async function load(force = false) {
-  busy.value = true
-  try {
-    const res = await api.get<ImageModelList>(`/api/imagegen/models${force ? '?force=1' : ''}`)
-    models.value = res.models
-    fetchedAt.value = res.fetched_at
-    error.value = ''
-  } catch (e) {
-    // 保留上次拿到的列表；手输不受影响
-    error.value = e instanceof Error ? e.message : '获取失败'
-  } finally {
-    busy.value = false
-  }
-}
 
 // 进入页面预取；展开时再取一次（后端有 10 分钟缓存，不会每次都打中转站）
 onMounted(() => load())
@@ -85,6 +85,17 @@ function onVisible(visible: boolean) {
 .model-opt {
   justify-content: space-between;
   gap: 8px;
+}
+
+.model-side {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.model-count {
+  color: var(--el-text-color-placeholder);
+  font-size: 12px;
 }
 
 .model-foot {

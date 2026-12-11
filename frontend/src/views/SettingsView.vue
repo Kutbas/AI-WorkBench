@@ -41,6 +41,23 @@
           </el-form-item>
         </el-col>
       </el-row>
+      <!-- Gemini 生图的默认参数（GPT 生图不使用） -->
+      <el-row>
+        <el-col :span="12">
+          <el-form-item label="Gemini 比例">
+            <el-select v-model="cfg.imagegen.aspect_ratio" style="width: 100%">
+              <el-option v-for="r in GEMINI_RATIOS" :key="r" :label="r" :value="r" />
+            </el-select>
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="Gemini 分辨率">
+            <el-select v-model="cfg.imagegen.resolution" style="width: 100%">
+              <el-option v-for="s in ['1K', '2K', '4K', '8K']" :key="s" :label="s" :value="s" />
+            </el-select>
+          </el-form-item>
+        </el-col>
+      </el-row>
 
       <el-divider content-position="left">腾讯云 COS 图床（v5）</el-divider>
       <el-form-item label="SecretId">
@@ -83,6 +100,11 @@ import { ElMessage } from 'element-plus'
 import { onMounted, ref } from 'vue'
 import { api, type AppConfig } from '../api'
 import ImageModelSelect from '../components/ImageModelSelect.vue'
+
+// 名字供布局里的 keep-alive exclude 匹配：设置页不缓存，每次进入读最新配置
+defineOptions({ name: 'SettingsView' })
+
+const GEMINI_RATIOS = ['1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3', '21:9', '4:5', '5:4', '1:4', '4:1', '1:8', '8:1']
 
 const cfg = ref<AppConfig | null>(null)
 const saving = ref(false)

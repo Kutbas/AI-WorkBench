@@ -50,7 +50,8 @@ async def _run_job(tm: TaskManager, job_id: str, names: list[str], prompts: list
             safe = TaskManager.safe_name(name, fallback=f"task{idx + 1}")
             results = []
             for i, img in enumerate(images, start=1):
-                filename = f"{ts}_{safe}_{i}.png"
+                # 扩展名跟实际格式走：Gemini 默认出 JPEG，透明背景是 PNG
+                filename = f"{ts}_{safe}_{i}{dmxapi_image.image_extension(img)}"
                 IMAGES_DIR.mkdir(parents=True, exist_ok=True)
                 (IMAGES_DIR / filename).write_bytes(img)
                 rec: dict = {"filename": filename}
@@ -99,13 +100,15 @@ async def get_job(job_id: str, request: Request) -> dict:
 
 
 @router.get("/models")
-async def list_models(force: bool = False) -> dict:
-    """中转站可用的 GPT 生图模型（新出现的排最前）；force=true 跳过缓存重新拉取。"""
+async def list_models(request: Request, force: bool = False) -> dict:
+    """中转站可用的生图模型（GPT + Gemini，常用置顶、新出现的排前面）；force=true 跳过缓存重新拉取。"""
     cfg = settings.get_config()
     try:
-        return await image_models.list_models(cfg["dmxapi"]["base_url"], cfg["dmxapi"]["api_key"], force=force)
+        result = await image_models.list_models(cfg["dmxapi"]["base_url"], cfg["dmxapi"]["api_key"], force=force)
     except image_models.ImageModelsError as e:
         raise HTTPException(status_code=502, detail=str(e)) from e
+    # 使用统计不进缓存：每次从任务历史现算，提交新任务后立刻反映到"常用"
+    return image_models.with_usage(result, _tm(request).model_usage("imagegen", image_models.FREQUENT_DAYS))
 
 
 @router.post("/images/{filename}/reupload")

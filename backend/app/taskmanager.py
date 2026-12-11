@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import re
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -92,6 +92,25 @@ class TaskManager:
         jobs = [j for j in self._jobs.values() if j["type"] == job_type]
         jobs.sort(key=lambda j: _parse_ts(j["created_at"]), reverse=True)
         return jobs[:limit]
+
+    def model_usage(self, job_type: str, since_days: int) -> dict[str, dict]:
+        """按模型统计近 since_days 天的任务数与最近使用时间（供"常用模型"排序）。"""
+        cutoff = beijing_now() - timedelta(days=since_days)
+        usage: dict[str, dict] = {}
+        for job in self._jobs.values():
+            if job.get("type") != job_type:
+                continue
+            created = _parse_ts(job["created_at"])
+            if created < cutoff:
+                continue
+            model = (job.get("params") or {}).get("model")
+            if not model:
+                continue
+            entry = usage.setdefault(model, {"count": 0, "last_used": job["created_at"]})
+            entry["count"] += 1
+            if _parse_ts(entry["last_used"]) < created:
+                entry["last_used"] = job["created_at"]
+        return usage
 
     def start_task(self, job_id: str, idx: int) -> None:
         self.update_task(job_id, idx, status="running", error=None)

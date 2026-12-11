@@ -97,24 +97,52 @@ export interface AppConfig {
     output_format: string
     moderation: string
     background: string
+    /** 以下为 Gemini 生图参数（GPT 生图会忽略） */
+    aspect_ratio: string
+    resolution: string
+    /** default = 不传，用模型默认 */
+    thinking_level: string
+    search: boolean
   }
   cos: { secret_id: string; secret_key: string; bucket: string; region: string; prefix: string }
   access_token: string
 }
 
-/** 中转站当前可用的 GPT 生图模型（GET /api/imagegen/models） */
+/** Gemini 生图模型支持的可调项（后端按官方文档 + 实测维护） */
+export interface GeminiCaps {
+  aspect_ratios: string[]
+  resolutions: string[]
+  /** 为空表示该模型的思考等级不可调 */
+  thinking_levels: string[]
+  search: boolean
+  background: boolean
+}
+
+export type ModelFamily = 'gpt-image' | 'gemini'
+
+/** 中转站当前可用的生图模型（GET /api/imagegen/models），GPT 与 Gemini 两族 */
 export interface ImageModel {
   id: string
+  family: ModelFamily
+  /** 仅 Gemini 有 */
+  caps?: GeminiCaps
   /** 中转站给的 created（该中转站为固定占位值，无参考意义） */
   created?: number | null
   /** 本应用首次在列表里见到它的时间（北京时间 ISO）；不在列表内的当前值没有 */
   first_seen?: string
-  /** 基线之后 14 天内新出现 */
+  /** 本族基线之后 14 天内新出现 */
   is_new: boolean
+  /** 近 90 天用该模型提交的任务数与最近使用时间 */
+  use_count?: number
+  last_used?: string | null
 }
 
 export interface ImageModelList {
   models: ImageModel[]
+  /** 常用模型：近 90 天按使用次数排（同次数按最近使用），最多 5 个 */
+  frequent_ids: string[]
+  /** 名单里没有的 Gemini 模型（如手输的）按这套保守取值处理 */
+  gemini_defaults: GeminiCaps
   /** created=中转站给了真实时间；first_seen=本应用记录的首次出现时间 */
   ordered_by: 'created' | 'first_seen'
   fetched_at: string

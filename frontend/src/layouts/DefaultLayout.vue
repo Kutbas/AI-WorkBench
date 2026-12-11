@@ -25,7 +25,12 @@
       <div class="aside-footer mono">AI-WorkBench v0.1</div>
     </el-aside>
     <el-main class="main">
-      <router-view />
+      <!-- 工具页面切换后保留状态（提示词、文本、任务进度）；设置页不缓存，每次进入读最新配置 -->
+      <router-view v-slot="{ Component }">
+        <keep-alive exclude="SettingsView">
+          <component :is="Component" />
+        </keep-alive>
+      </router-view>
     </el-main>
   </el-container>
 </template>

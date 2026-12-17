@@ -22,6 +22,7 @@
 - **开发**（本机）：`uv run uvicorn app.main:app --reload --port 8000` + `npm run dev`（Vite 5173，代理 `/api`）。未设 `ACCESS_TOKEN` 时免登录
 - **生产**（服务器 Docker）：`APP_ENV=production`，`ACCESS_TOKEN` 必填（未设启动即失败）；`/docs` 关闭
 - 配置与数据（`data/config.json`、生成的图片、解析结果）只存在于各自机器，不入库、不进镜像
+- 登录凭证分两条通道：接口请求带请求头（token 存浏览器 localStorage，不过期）；图片预览带不了请求头，靠 cookie（30 天）。cookie 缺失时，后端会在任意带请求头的接口响应里自动续发；图片仍加载失败时，前端会先换新 cookie 再重试一次。侧栏底部的"退出登录"可随时重新登录
 
 ## 快速开始（本地开发）
 

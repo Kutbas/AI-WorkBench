@@ -19,7 +19,8 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+/** 带口令头发请求；401 统一处理（清 token、通知跳登录）后抛 ApiError */
+export async function fetchAuth(path: string, options: RequestInit = {}): Promise<Response> {
   const headers = new Headers(options.headers)
   const token = getToken()
   if (token) headers.set('X-Auth-Token', token)
@@ -40,6 +41,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     window.dispatchEvent(new CustomEvent('aiwb:unauthorized'))
     throw new ApiError(detail, 401)
   }
+  return resp
+}
+
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const resp = await fetchAuth(path, options)
   if (!resp.ok) {
     let detail = `HTTP ${resp.status}`
     try {
@@ -51,6 +57,48 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     throw new ApiError(detail, resp.status)
   }
   return (await resp.json()) as T
+}
+
+/**
+ * 图片预览带不了请求头，只能靠 cookie 过门禁，而 cookie 可能缺失或到期。
+ * 用 token 换一个新 cookie：并发调用合并成一次请求；失败不抛
+ * （调用方会重试一次，仍失败就按加载失败处理；token 本身失效时 fetchAuth 已跳登录）。
+ */
+let refreshInFlight: Promise<void> | null = null
+
+export function refreshCookie(): Promise<void> {
+  refreshInFlight ??= fetchAuth('/api/auth/refresh', { method: 'POST' })
+    .then(() => undefined)
+    .catch(() => undefined)
+    .finally(() => {
+      refreshInFlight = null
+    })
+  return refreshInFlight
+}
+
+/** 下载 /api 下的文件：带口令头取回内容再触发保存（不把口令拼进 URL，也不依赖 cookie） */
+export async function downloadFile(path: string, fallbackName = 'download'): Promise<void> {
+  const resp = await fetchAuth(path)
+  if (!resp.ok) {
+    let detail = `下载失败：HTTP ${resp.status}`
+    try {
+      const data = (await resp.json()) as { detail?: string }
+      if (data?.detail) detail = `下载失败：${data.detail}`
+    } catch {
+      /* 非 JSON 错误体 */
+    }
+    throw new ApiError(detail, resp.status)
+  }
+  const disposition = resp.headers.get('content-disposition') ?? ''
+  const m = /filename\*?=(?:UTF-8''|")?([^";]+)/i.exec(disposition)
+  const name = m ? decodeURIComponent(m[1]) : fallbackName
+  const url = URL.createObjectURL(await resp.blob())
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  a.click()
+  // 等浏览器接手下载后再释放
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 export const api = {

@@ -156,12 +156,19 @@
         </el-collapse>
         <div class="img-grid">
           <div v-for="(img, ii) in t.images ?? []" :key="img.filename" class="img-cell">
-            <el-image :src="imgUrl(img.filename)" :preview-src-list="[imgUrl(img.filename)]" fit="contain" lazy />
+            <!-- 预览靠 cookie 过门禁；cookie 失效时 onImgError 先换新 cookie 再重试一次。
+                 重试靠换 key 重建组件：懒加载模式下只改 src，组件会先用旧地址多发一次请求 -->
+            <el-image
+              :key="imgRetry[img.filename] ?? 0"
+              :src="imgUrl(img.filename)"
+              :preview-src-list="[imgUrl(img.filename)]"
+              fit="contain"
+              lazy
+              @error="onImgError(img.filename)"
+            />
             <div class="img-ops">
               <el-button link type="primary" size="small" @click="copyImage(t, img, ii)">复制{{ formatLabel }}</el-button>
-              <a :href="imgUrl(img.filename)" :download="img.filename">
-                <el-button link type="primary" size="small">下载</el-button>
-              </a>
+              <el-button link type="primary" size="small" @click="downloadImage(img.filename)">下载</el-button>
               <el-button
                 v-if="img.upload_error"
                 link
@@ -208,7 +215,7 @@
 import { Delete, Plus } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { computed, onActivated, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { api, type AppConfig, type Job, type SoMarkTask } from '../api'
+import { api, downloadFile, refreshCookie, type AppConfig, type Job, type SoMarkTask } from '../api'
 import ImageModelSelect from '../components/ImageModelSelect.vue'
 import { GEMINI_FALLBACK_CAPS, useImageModels } from '../imageModels'
 
@@ -292,8 +299,36 @@ function statusTag(s: string): 'success' | 'info' | 'warning' | 'danger' | 'prim
   return 'danger'
 }
 
+// 图片预览靠 cookie 过门禁（<img> 带不了请求头）。cookie 失效时加载会 401：
+// 用 token 换新 cookie，再重建组件重试一次。刚重试过仍失败就不再循环，保持 el-image 的加载失败态
+const RETRY_COOLDOWN = 60_000
+const imgRetry = reactive<Record<string, number>>({})
+const retrying = new Set<string>()
+
 function imgUrl(filename: string): string {
-  return `/api/files/images/${encodeURIComponent(filename)}`
+  const base = `/api/files/images/${encodeURIComponent(filename)}`
+  // 重试时换个地址：不与上一次失败的请求共用缓存
+  return imgRetry[filename] ? `${base}?r=${imgRetry[filename]}` : base
+}
+
+async function onImgError(filename: string) {
+  if (retrying.has(filename) || Date.now() - (imgRetry[filename] ?? 0) < RETRY_COOLDOWN) return
+  retrying.add(filename)
+  try {
+    await refreshCookie()
+    // 等 cookie 到位再触发重试，否则照样 401
+    imgRetry[filename] = Date.now()
+  } finally {
+    retrying.delete(filename)
+  }
+}
+
+async function downloadImage(filename: string) {
+  try {
+    await downloadFile(imgUrl(filename), filename)
+  } catch (e) {
+    ElMessage.error(e instanceof Error ? e.message : '下载失败')
+  }
 }
 
 // ---------- 图床链接多格式复制 ----------

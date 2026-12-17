@@ -28,8 +28,8 @@ from .taskmanager import TaskManager
 APP_ENV = os.environ.get("APP_ENV", "development").strip().lower()
 PRODUCTION = APP_ENV == "production"
 
-# 无需登录的 API（探测/登录本身）
-_EXEMPT = {"/api/auth/login", "/api/auth/status"}
+# 无需登录的 API（探测/登录本身；登出要能在口令改过后照常清掉旧 cookie，所以也不设门禁）
+_EXEMPT = {"/api/auth/login", "/api/auth/status", "/api/auth/logout"}
 
 
 @asynccontextmanager
@@ -54,13 +54,24 @@ app = FastAPI(
 
 @app.middleware("http")
 async def auth_middleware(request: Request, call_next):
-    """口令门禁：X-Auth-Token 头或 aiwb_token cookie（供 <img> 等同源请求）任一匹配即放行。"""
+    """口令门禁：X-Auth-Token 头或 aiwb_token cookie（供 <img> 等同源请求）任一匹配即放行。
+
+    请求头鉴权通过、而 cookie 缺失或与当前口令不一致时，在响应里顺手续发 cookie：
+    cookie 30 天到期后，只要还在用（接口请求都带请求头）就会自动续上，
+    图片预览这类只能靠 cookie 的请求不会再因为 cookie 到期而 401。
+    """
     token = settings.get_config()["access_token"]
     path = request.url.path
     if token and path.startswith("/api/") and path not in _EXEMPT:
-        provided = request.headers.get("x-auth-token") or request.cookies.get("aiwb_token")
-        if provided != token:
+        header_ok = request.headers.get("x-auth-token") == token
+        cookie_ok = request.cookies.get(auth.COOKIE_NAME) == token
+        if not (header_ok or cookie_ok):
             return JSONResponse({"detail": "未授权，请先登录"}, status_code=401)
+        response = await call_next(request)
+        set_cookies = response.headers.getlist("set-cookie")
+        if header_ok and not cookie_ok and not any(c.startswith(f"{auth.COOKIE_NAME}=") for c in set_cookies):
+            auth.set_auth_cookie(response)
+        return response
     return await call_next(request)
 
 

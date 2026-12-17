@@ -112,7 +112,7 @@ import { UploadFilled } from '@element-plus/icons-vue'
 import type { UploadFile, UploadFiles } from 'element-plus'
 import { ElMessage } from 'element-plus'
 import { computed, onActivated, onBeforeUnmount, onMounted, ref } from 'vue'
-import { api, getToken, type Job, type SoMarkTask } from '../api'
+import { api, downloadFile, fetchAuth, type Job, type SoMarkTask } from '../api'
 
 const accept = ['.pdf', '.png', '.jpg', '.jpeg', '.bmp', '.tiff', '.tif', '.webp'].join(',')
 const fileList = ref<UploadFile[]>([])
@@ -235,28 +235,20 @@ async function preview(stem: string | undefined, fmt: 'md' | 'txt') {
   previewTitle.value = `${stem}.${fmt}`
   previewContent.value = '加载中…'
   previewVisible.value = true
-  const resp = await fetch(`/api/somark/jobs/${job.value?.id}/files/${stem}/${fmt}`, {
-    headers: { 'X-Auth-Token': getToken() },
-  })
-  previewContent.value = resp.ok ? await resp.text() : `加载失败：HTTP ${resp.status}`
+  try {
+    const resp = await fetchAuth(`/api/somark/jobs/${job.value?.id}/files/${stem}/${fmt}`)
+    previewContent.value = resp.ok ? await resp.text() : `加载失败：HTTP ${resp.status}`
+  } catch (e) {
+    previewContent.value = e instanceof Error ? e.message : '加载失败'
+  }
 }
 
 async function download(path: string) {
-  // fetch 带 token 头取回 blob 再触发下载（避免把口令拼进 URL）
-  const resp = await fetch(path, { headers: { 'X-Auth-Token': getToken() } })
-  if (!resp.ok) {
-    ElMessage.error(`下载失败：HTTP ${resp.status}`)
-    return
+  try {
+    await downloadFile(path)
+  } catch (e) {
+    ElMessage.error(e instanceof Error ? e.message : '下载失败')
   }
-  const disposition = resp.headers.get('content-disposition') ?? ''
-  const m = /filename\*?=(?:UTF-8''|")?([^";]+)/i.exec(disposition)
-  const name = m ? decodeURIComponent(m[1]) : path.split('/').pop() ?? 'download'
-  const url = URL.createObjectURL(await resp.blob())
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  a.click()
-  URL.revokeObjectURL(url)
 }
 </script>
 
